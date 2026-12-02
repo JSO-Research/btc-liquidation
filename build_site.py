@@ -1,0 +1,97 @@
+"""產生多分頁清算網站 (12H / 24H / 7D)
+
+執行後會輸出：
+  site/index.html     網站首頁 (單一檔案，含三個分頁)
+  data/*.csv          各時間範圍的資料 (只存在你的電腦，不會放上網站)
+
+需要與 liquidation_table.py 放在同一個資料夾，.env 需有 COINGLASS_API_KEY。
+"""
+import os
+import time
+
+import liquidation_table as lt
+
+# ===== 可調整設定 =====
+# (API 時間範圍, 按鈕名稱)。API 只支援 12h, 24h, 3d, 7d, 30d, 90d, 180d, 1y，沒有 4h
+RANGES = [("12h", "12H"), ("24h", "24H"), ("3d", "3D"), ("7d", "7D")]
+DEFAULT_TAB = "24h"          # 打開網站時預設顯示哪一個分頁
+REFRESH_SECONDS = 300        # 網頁停著不動時，每幾秒自動重新載入一次
+UPDATE_NOTE = "資料約每 30 分鐘更新一次"   # 頁尾說明，要和排程頻率一致
+OUT_DIR = "site"
+DATA_DIR = "data"
+
+TAB_CSS = """
+.tabs{max-width:900px;margin:0 auto 18px;display:flex;gap:10px;position:relative;z-index:2}
+.tab{font:inherit;cursor:pointer;padding:10px 26px;border-radius:999px;font-size:17px;font-weight:700;
+  color:#cfd6e2;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14)}
+.tab:hover{background:rgba(255,255,255,.12)}
+.tab.active{color:#2b1700;background:linear-gradient(90deg,#ffc24d,#ff9a1f);border-color:transparent}
+.panel{display:none}
+.panel.active{display:block}
+.foot{max-width:900px;margin:12px auto 0;text-align:center;color:#6b7688;font-size:13px;line-height:1.7}
+"""
+
+TAB_JS = """
+(function () {
+  var DEFAULT = "__DEFAULT__";
+  var tabs = document.querySelectorAll(".tab");
+  var panels = document.querySelectorAll(".panel");
+  function show(id) {
+    if (!document.getElementById("panel-" + id)) { id = DEFAULT; }
+    tabs.forEach(function (t) { t.classList.toggle("active", t.dataset.tab === id); });
+    panels.forEach(function (p) { p.classList.toggle("active", p.id === "panel-" + id); });
+  }
+  tabs.forEach(function (t) {
+    t.addEventListener("click", function () {
+      history.replaceState(null, "", "#" + t.dataset.tab);
+      show(t.dataset.tab);
+    });
+  });
+  window.addEventListener("hashchange", function () { show(location.hash.slice(1)); });
+  show(location.hash.slice(1));
+})();
+"""
+
+
+def main():
+    os.makedirs(OUT_DIR, exist_ok=True)
+    os.makedirs(DATA_DIR, exist_ok=True)
+
+    panels = []
+    ok = 0
+    for i, (rng, label) in enumerate(RANGES):
+        try:
+            data = lt.fetch(rng)
+            price, df = lt.build_table(data)
+            df.to_csv(f"{DATA_DIR}/liquidation_{rng}.csv", index=False, encoding="utf-8-sig")
+            card = lt.render_card(price, df, sfx=str(i), range_label=rng)
+            ok += 1
+            print(f"[{rng}] 完成，現價 {price:,.0f}")
+        except Exception as e:  # 單一時間範圍失敗，不影響其他分頁
+            print(f"[{rng}] 失敗: {e}")
+            card = lt.render_error_card(rng, sfx=str(i))
+        panels.append(f'<section class="panel" id="panel-{rng}">{card}</section>')
+        time.sleep(1.2)  # 避免連續請求太快
+
+    if ok == 0:
+        # 全部失敗就不要覆蓋網站，讓舊的版本繼續顯示
+        raise SystemExit("三個時間範圍都抓取失敗，不更新網站")
+
+    tabs = "".join(
+        f'<button class="tab" data-tab="{rng}">{label}</button>' for rng, label in RANGES
+    )
+    foot = (
+        '<div class="foot">清算強度為模型的相對強度，不是實際清算金額；危險度 = 該列強度 ÷ 全表最大強度<br>'
+        f"資料來源：CoinGlass ｜ {UPDATE_NOTE} ｜ 僅供參考，不構成投資建議</div>"
+    )
+    body = f'<div class="tabs">{tabs}</div>{"".join(panels)}{foot}<script>{TAB_JS.replace("__DEFAULT__", DEFAULT_TAB)}</script>'
+
+    head_extra = f'<meta http-equiv="refresh" content="{REFRESH_SECONDS}">\n'
+    html = lt.page_html(body, f"{lt.SYMBOL} 清算熱力圖", extra_css=TAB_CSS, head_extra=head_extra)
+    with open(f"{OUT_DIR}/index.html", "w", encoding="utf-8") as f:
+        f.write(html)
+    print(f"\n已輸出 {OUT_DIR}/index.html")
+
+
+if __name__ == "__main__":
+    main()
