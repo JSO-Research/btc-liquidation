@@ -82,7 +82,8 @@ def main():
     )
     foot = (
         '<div class="foot">清算強度為模型的相對強度，不是實際清算金額；危險度 = 該列強度 ÷ 全表最大強度<br>'
-        f"資料來源：CoinGlass ｜ {UPDATE_NOTE} ｜ 僅供參考，不構成投資建議</div>"
+        # f"資料來源：CoinGlass ｜ {UPDATE_NOTE} ｜ 僅供參考，不構成投資建議</div>"
+        f"本資料僅供參考，不構成投資建議</div>"
     )
     body = f'<div class="tabs">{tabs}</div>{"".join(panels)}{foot}<script>{TAB_JS.replace("__DEFAULT__", DEFAULT_TAB)}</script>'
 
