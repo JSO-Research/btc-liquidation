@@ -1,8 +1,8 @@
 name: Update liquidation site
 
 on:
-  # schedule:
-  #   - cron: "*/30 * * * *"   # 每 30 分鐘自動更新 (UTC)；準備好時，把這兩行前面的 # 拿掉
+  schedule:
+     - cron: "*/15 * * * *"   # 每 15 分鐘自動更新 (UTC)；準備好時，把這兩行前面的 # 拿掉
   workflow_dispatch:          # 目前只能在 Actions 頁面手動執行
 
 permissions:
