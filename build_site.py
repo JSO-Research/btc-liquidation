@@ -16,7 +16,7 @@ import liquidation_table as lt
 RANGES = [("12h", "12H"), ("24h", "24H"), ("3d", "3D"), ("7d", "7D")]
 DEFAULT_TAB = "24h"          # 打開網站時預設顯示哪一個分頁
 REFRESH_SECONDS = 300        # 網頁停著不動時，每幾秒自動重新載入一次
-UPDATE_NOTE = "資料約每 15 分鐘更新一次"   # 頁尾說明，要和排程頻率一致
+UPDATE_NOTE = "資料約每 60 分鐘更新一次"   # 頁尾說明，要和排程頻率一致
 OUT_DIR = "site"
 DATA_DIR = "data"
 
