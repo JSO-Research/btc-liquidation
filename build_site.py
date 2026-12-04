@@ -4,19 +4,24 @@
   site/index.html     網站首頁 (單一檔案，含三個分頁)
   data/*.csv          各時間範圍的資料 (只存在你的電腦，不會放上網站)
 
-需要與 liquidation_table.py 放在同一個資料夾，.env 需有 COINGLASS_API_KEY。
+需要與 liquidation_table.py、protect.py 放在同一個資料夾，.env 需有
+COINGLASS_API_KEY；開啟密碼保護時還需要 SITE_USERS (每行一組 帳號:密碼)。
 """
 import os
 import time
 
+from dotenv import load_dotenv
+
 import liquidation_table as lt
+import protect
 
 # ===== 可調整設定 =====
 # (API 時間範圍, 按鈕名稱)。API 只支援 12h, 24h, 3d, 7d, 30d, 90d, 180d, 1y，沒有 4h
 RANGES = [("12h", "12H"), ("24h", "24H"), ("3d", "3D"), ("7d", "7D")]
 DEFAULT_TAB = "24h"          # 打開網站時預設顯示哪一個分頁
 REFRESH_SECONDS = 300        # 網頁停著不動時，每幾秒自動重新載入一次
-UPDATE_NOTE = "資料約每 60 分鐘更新一次"   # 頁尾說明，要和排程頻率一致
+UPDATE_NOTE = "資料約每 15 分鐘更新一次"   # 頁尾說明，要和排程頻率一致
+PROTECT = True               # True = 需要帳號密碼才能看；False = 公開 (不加密)
 OUT_DIR = "site"
 DATA_DIR = "data"
 
@@ -54,6 +59,13 @@ TAB_JS = """
 
 
 def main():
+    load_dotenv()
+    users_text = os.getenv("SITE_USERS", "")
+    if PROTECT:
+        # 先檢查帳號清單，有問題就直接停止，不浪費 API 次數；寧可不發布，也不要不小心公開
+        if not users_text.strip():
+            raise SystemExit("已開啟密碼保護，但找不到 SITE_USERS (帳號清單)，不更新網站")
+        protect.parse_users(users_text)
     os.makedirs(OUT_DIR, exist_ok=True)
     os.makedirs(DATA_DIR, exist_ok=True)
 
@@ -82,13 +94,17 @@ def main():
     )
     foot = (
         '<div class="foot">清算強度為模型的相對強度，不是實際清算金額；危險度 = 該列強度 ÷ 全表最大強度<br>'
-        # f"資料來源：CoinGlass ｜ {UPDATE_NOTE} ｜ 僅供參考，不構成投資建議</div>"
-        f"本資料僅供參考，不構成投資建議</div>"
+        f"{UPDATE_NOTE} ｜ 本網站僅供參考，不構成投資建議</div>"
     )
     body = f'<div class="tabs">{tabs}</div>{"".join(panels)}{foot}<script>{TAB_JS.replace("__DEFAULT__", DEFAULT_TAB)}</script>'
 
     head_extra = f'<meta http-equiv="refresh" content="{REFRESH_SECONDS}">\n'
     html = lt.page_html(body, f"{lt.SYMBOL} 清算熱力圖", extra_css=TAB_CSS, head_extra=head_extra)
+
+    if PROTECT:
+        # 帳號密碼放在環境變數 SITE_USERS (GitHub Secret / 本機 .env)，每行一組：帳號:密碼
+        html = protect.build_locked_page(html, users_text)
+        print("已加密，需要帳號密碼才能查看")
     with open(f"{OUT_DIR}/index.html", "w", encoding="utf-8") as f:
         f.write(html)
     print(f"\n已輸出 {OUT_DIR}/index.html")
