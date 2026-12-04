@@ -17,7 +17,7 @@ from dotenv import load_dotenv
 # ===== 資料設定 =====
 SYMBOL = "BTC"
 RANGE = "24h"         # API 支援：12h, 24h, 3d, 7d, 30d, 90d, 180d, 1y (沒有 4h)
-BIN_MULTIPLE = 1      # 每列 = API 原生價格間距的幾倍 (1 = 最細；2、3 = 更粗)
+BIN_MULTIPLE = 2      # 每列 = API 原生價格間距的幾倍 (1 = 最細；2、3 = 更粗)
 SPAN_PCT = 5          # 只顯示現價上下幾 %
 LATEST_ONLY = True    # True = 只取最新一欄(目前仍未被觸及的清算強度)
 
