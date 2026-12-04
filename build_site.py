@@ -20,8 +20,8 @@ import protect
 # (API 時間範圍, 按鈕名稱)。API 只支援 12h, 24h, 3d, 7d, 30d, 90d, 180d, 1y，沒有 4h
 RANGES = [("12h", "12H"), ("24h", "24H"), ("3d", "3D"), ("7d", "7D")]
 DEFAULT_TAB = "24h"          # 打開網站時預設顯示哪一個分頁
-REFRESH_SECONDS = 300        # 網頁停著不動時，每幾秒自動重新載入一次
-UPDATE_NOTE = "資料約每 15 分鐘更新一次"   # 頁尾說明，要和排程頻率一致
+REFRESH_SECONDS = 300        # 網頁開著時，每幾秒自動抓一次最新資料 (資料本身多久更新，看 update.yml 的排程)
+UPDATE_NOTE = "資料約每 30 分鐘更新一次"   # 頁尾說明，要和排程頻率一致
 PROTECT = True               # True = 需要帳號密碼才能看；False = 公開 (不加密)
 LOGIN_BG = "login-bg.webp"   # 登入畫面的背景圖 (放在和程式同一層)；找不到就改用簡易登入畫面
 OUT_DIR = "site"
@@ -56,6 +56,19 @@ TAB_JS = """
   });
   window.addEventListener("hashchange", function () { show(location.hash.slice(1)); });
   show(location.hash.slice(1));
+
+  // ---- 自動更新：定時抓最新版；切回此分頁 (手機從背景回來) 時，過期也會立刻更新 ----
+  var EVERY = __REFRESH__ * 1000, loadedAt = Date.now();
+  function refresh() {
+    // cache:"no-store" 會略過瀏覽器快取，確保抓到剛發布的新版，再重新載入 (登入狀態與分頁會保留)
+    fetch(location.pathname + "?t=" + Date.now(), { cache: "no-store" })
+      .catch(function () {})
+      .then(function () { location.reload(); });
+  }
+  setInterval(function () { if (!document.hidden && Date.now() - loadedAt >= EVERY) { refresh(); } }, 15000);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && Date.now() - loadedAt >= EVERY) { refresh(); }
+  });
 })();
 """
 
@@ -96,12 +109,11 @@ def main():
     )
     foot = (
         '<div class="foot">清算強度為模型的相對強度，不是實際清算金額；危險度 = 該列強度 ÷ 全表最大強度<br>'
-        f"{UPDATE_NOTE} ｜ 僅供參考，不構成投資建議</div>"
+        f"資料來源：CoinGlass ｜ {UPDATE_NOTE} ｜ 僅供參考，不構成投資建議</div>"
     )
-    body = f'<div class="tabs">{tabs}</div>{"".join(panels)}{foot}<script>{TAB_JS.replace("__DEFAULT__", DEFAULT_TAB)}</script>'
+    body = f'<div class="tabs">{tabs}</div>{"".join(panels)}{foot}<script>{TAB_JS.replace("__DEFAULT__", DEFAULT_TAB).replace("__REFRESH__", str(REFRESH_SECONDS))}</script>'
 
-    head_extra = f'<meta http-equiv="refresh" content="{REFRESH_SECONDS}">\n'
-    html = lt.page_html(body, f"{lt.SYMBOL} 清算熱力圖", extra_css=TAB_CSS, head_extra=head_extra)
+    html = lt.page_html(body, f"{lt.SYMBOL} 清算熱力圖", extra_css=TAB_CSS)
 
     if PROTECT:
         # 帳號密碼放在環境變數 SITE_USERS (GitHub Secret / 本機 .env)，每行一組：帳號:密碼
