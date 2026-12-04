@@ -8,6 +8,7 @@
 COINGLASS_API_KEY；開啟密碼保護時還需要 SITE_USERS (每行一組 帳號:密碼)。
 """
 import os
+import shutil
 import time
 
 from dotenv import load_dotenv
@@ -22,6 +23,7 @@ DEFAULT_TAB = "24h"          # 打開網站時預設顯示哪一個分頁
 REFRESH_SECONDS = 300        # 網頁停著不動時，每幾秒自動重新載入一次
 UPDATE_NOTE = "資料約每 15 分鐘更新一次"   # 頁尾說明，要和排程頻率一致
 PROTECT = True               # True = 需要帳號密碼才能看；False = 公開 (不加密)
+LOGIN_BG = "login-bg.webp"   # 登入畫面的背景圖 (放在和程式同一層)；找不到就改用簡易登入畫面
 OUT_DIR = "site"
 DATA_DIR = "data"
 
@@ -94,7 +96,7 @@ def main():
     )
     foot = (
         '<div class="foot">清算強度為模型的相對強度，不是實際清算金額；危險度 = 該列強度 ÷ 全表最大強度<br>'
-        f"{UPDATE_NOTE} ｜ 本網站僅供參考，不構成投資建議</div>"
+        f"{UPDATE_NOTE} ｜ 僅供參考，不構成投資建議</div>"
     )
     body = f'<div class="tabs">{tabs}</div>{"".join(panels)}{foot}<script>{TAB_JS.replace("__DEFAULT__", DEFAULT_TAB)}</script>'
 
@@ -103,7 +105,12 @@ def main():
 
     if PROTECT:
         # 帳號密碼放在環境變數 SITE_USERS (GitHub Secret / 本機 .env)，每行一組：帳號:密碼
-        html = protect.build_locked_page(html, users_text)
+        scene = os.path.exists(LOGIN_BG)
+        if scene:
+            shutil.copy(LOGIN_BG, f"{OUT_DIR}/login-bg.webp")
+        else:
+            print(f"提醒：找不到 {LOGIN_BG}，改用簡易登入畫面")
+        html = protect.build_locked_page(html, users_text, scene=scene)
         print("已加密，需要帳號密碼才能查看")
     with open(f"{OUT_DIR}/index.html", "w", encoding="utf-8") as f:
         f.write(html)
