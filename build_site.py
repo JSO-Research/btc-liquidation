@@ -18,7 +18,7 @@ import protect
 
 # ===== 可調整設定 =====
 # (API 時間範圍, 按鈕名稱)。API 只支援 12h, 24h, 3d, 7d, 30d, 90d, 180d, 1y，沒有 4h
-RANGES = [("12h", "12H"), ("24h", "24H"), ("3d", "3D"), ("7d", "7D")]
+RANGES = [("12h", "12H"), ("24h", "24H"), ("3d", "3D"), ("7d", "7D"), ("180d", "180D"), ("1y", "1Y")]
 DEFAULT_TAB = "24h"          # 打開網站時預設顯示哪一個分頁
 REFRESH_SECONDS = 300        # 網頁開著時，每幾秒自動抓一次最新資料 (資料本身多久更新，看 update.yml 的排程)
 UPDATE_NOTE = "資料約每 30 分鐘更新一次"   # 頁尾說明，要和排程頻率一致
@@ -28,8 +28,8 @@ OUT_DIR = "site"
 DATA_DIR = "data"
 
 TAB_CSS = """
-.tabs{max-width:900px;margin:0 auto 18px;display:flex;gap:10px;position:relative;z-index:2}
-.tab{font:inherit;cursor:pointer;padding:10px 26px;border-radius:999px;font-size:17px;font-weight:700;
+.tabs{max-width:900px;margin:0 auto 18px;display:flex;flex-wrap:wrap;gap:10px;position:relative;z-index:2}
+.tab{font:inherit;cursor:pointer;padding:10px 22px;border-radius:999px;font-size:17px;font-weight:700;
   color:#cfd6e2;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14)}
 .tab:hover{background:rgba(255,255,255,.12)}
 .tab.active{color:#2b1700;background:linear-gradient(90deg,#ffc24d,#ff9a1f);border-color:transparent}
@@ -109,7 +109,7 @@ def main():
     )
     foot = (
         '<div class="foot">清算強度為模型的相對強度，不是實際清算金額；危險度 = 該列強度 ÷ 全表最大強度<br>'
-        f"{UPDATE_NOTE} ｜ 僅供參考，不構成投資建議</div>"
+        f"資料來源：CoinGlass ｜ {UPDATE_NOTE} ｜ 僅供參考，不構成投資建議</div>"
     )
     body = f'<div class="tabs">{tabs}</div>{"".join(panels)}{foot}<script>{TAB_JS.replace("__DEFAULT__", DEFAULT_TAB).replace("__REFRESH__", str(REFRESH_SECONDS))}</script>'
 
