@@ -20,8 +20,8 @@ import protect
 # (API 時間範圍, 按鈕名稱)。API 只支援 12h, 24h, 3d, 7d, 30d, 90d, 180d, 1y，沒有 4h
 RANGES = [("12h", "12H"), ("24h", "24H"), ("3d", "3D"), ("7d", "7D"), ("30d", "30D"), ("90d", "90D")]
 DEFAULT_TAB = "24h"          # 打開網站時預設顯示哪一個分頁
-REFRESH_SECONDS = 60        # 網頁開著時，每幾秒自動抓一次最新資料 (資料本身多久更新，看 update.yml 的排程)
-UPDATE_NOTE = "資料約每 5 分鐘更新一次"   # 頁尾說明，要和排程頻率一致
+REFRESH_SECONDS = 300        # 網頁開著時，每幾秒自動抓一次最新資料 (資料本身多久更新，看 update.yml 的排程)
+UPDATE_NOTE = "資料約每 30 分鐘更新一次"   # 頁尾說明，要和排程頻率一致
 PROTECT = True               # True = 需要帳號密碼才能看；False = 公開 (不加密)
 LOGIN_BG = "login-bg.webp"   # 登入畫面的背景圖 (放在和程式同一層)；找不到就改用簡易登入畫面
 OUT_DIR = "site"
@@ -59,11 +59,45 @@ TAB_JS = """
 
   // ---- 自動更新：定時抓最新版；切回此分頁 (手機從背景回來) 時，過期也會立刻更新 ----
   var EVERY = __REFRESH__ * 1000, loadedAt = Date.now();
+  // ---- 無感更新：背景抓新版、解密後只替換表格內容，不重新載入頁面 (不閃、不跳、保留分頁與捲動位置) ----
+  var lastC = null, busy = false;
+  function b64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+  function hex(buf) { return Array.from(new Uint8Array(buf)).map(function (x) { return x.toString(16).padStart(2, "0"); }).join(""); }
+  async function decryptPage(D, user, pass) {
+    var enc = new TextEncoder();
+    var uname = user.trim().normalize("NFKC").toLowerCase();
+    var id = hex(await crypto.subtle.digest("SHA-256", enc.encode("uid:" + uname))).slice(0, 16);
+    var e = D.u[id];
+    var base = await crypto.subtle.importKey("raw", enc.encode(uname + "\\n" + pass.normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
+    var dk = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(e.s), iterations: D.it, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    var raw = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(e.n) }, dk, b64(e.k));
+    var ck = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+    return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(D.n) }, ck, b64(D.c)));
+  }
+  async function softRefresh() {
+    var r = await fetch(location.pathname + "?t=" + Date.now(), { cache: "no-store" });
+    var t = await r.text(), html = t;
+    if (t.indexOf("var DATA = ") >= 0) {                      // 有密碼保護：先解密
+      var s = t.indexOf("var DATA = ") + 11, e = t.indexOf(";\\nfunction b64", s);
+      var D = JSON.parse(t.slice(s, e));
+      if (D.c === lastC) { return; }                          // 沒有新版就什麼都不做
+      var c = JSON.parse(sessionStorage.getItem("cred"));
+      html = await decryptPage(D, c.u, c.p);
+      lastC = D.c;
+    }
+    var doc = new DOMParser().parseFromString(html, "text/html");
+    doc.querySelectorAll(".panel").forEach(function (np) {
+      var op = document.getElementById(np.id);
+      if (op) { op.innerHTML = np.innerHTML; }
+    });
+    var nf = doc.querySelector(".foot"), of = document.querySelector(".foot");
+    if (nf && of) { of.innerHTML = nf.innerHTML; }
+  }
   function refresh() {
-    // cache:"no-store" 會略過瀏覽器快取，確保抓到剛發布的新版，再重新載入 (登入狀態與分頁會保留)
-    fetch(location.pathname + "?t=" + Date.now(), { cache: "no-store" })
-      .catch(function () {})
-      .then(function () { try { sessionStorage.setItem("sy", String(window.scrollY)); } catch (e) {} location.reload(); });
+    if (busy) { return; }
+    busy = true; loadedAt = Date.now();
+    softRefresh().catch(function () { location.reload(); })    // 萬一失敗，退回整頁重新載入
+      .then(function () { busy = false; });
   }
   setInterval(function () { if (!document.hidden && Date.now() - loadedAt >= EVERY) { refresh(); } }, 15000);
   document.addEventListener("visibilitychange", function () {
@@ -109,7 +143,7 @@ def main():
     )
     foot = (
         '<div class="foot">清算強度為模型的相對強度，不是實際清算金額；危險度 = 該列強度 ÷ 全表最大強度<br>'
-        f"{UPDATE_NOTE} ｜ 僅供參考，不構成投資建議</div>"
+        f"資料來源：CoinGlass ｜ {UPDATE_NOTE} ｜ 僅供參考，不構成投資建議</div>"
     )
     body = f'<div class="tabs">{tabs}</div>{"".join(panels)}{foot}<script>{TAB_JS.replace("__DEFAULT__", DEFAULT_TAB).replace("__REFRESH__", str(REFRESH_SECONDS))}</script>'
 
