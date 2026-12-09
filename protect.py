@@ -81,7 +81,11 @@ async function unlock(user, pass){
   var plain = await crypto.subtle.decrypt({name:"AES-GCM", iv:b64(DATA.n)}, ck, b64(DATA.c));
   return new TextDecoder().decode(plain);
 }
-function show(html){ document.open(); document.write(html); document.close(); }
+function show(html){
+  var y = 0; try{ y = parseInt(sessionStorage.getItem("sy") || "0", 10) || 0; sessionStorage.removeItem("sy"); }catch(x){}
+  document.open(); document.write(html); document.close();
+  if(y){ setTimeout(function(){ window.scrollTo(0, y); }, 0); }
+}
 var form = document.getElementById("f");
 var btn = document.getElementById("b");
 var errBox = document.getElementById("err");
@@ -241,6 +245,9 @@ button:disabled{opacity:.6;cursor:wait}
 <script>__JS__</script></body></html>"""
 
 
+GUARD = '<script>try{if(sessionStorage.getItem("cred")){document.write(\'<style>html{background:#060a12}body{visibility:hidden}</style>\');}}catch(e){}</script>'
+
+
 def build_locked_page(inner_html: str, users_text: str, scene: bool = False) -> str:
     """把完整網頁 inner_html 加密，回傳含登入畫面的 HTML (scene=True 使用附圖背景版)"""
     users = parse_users(users_text)
@@ -262,4 +269,5 @@ def build_locked_page(inner_html: str, users_text: str, scene: bool = False) -> 
 
     data = {"it": ITERATIONS, "n": _b64(nonce), "c": _b64(ciphertext), "u": entries}
     shell = SHELL_SCENE if scene else SHELL_PLAIN
+    shell = shell.replace("<title>", GUARD + "<title>", 1)   # 已登入的自動重新整理：不要閃出登入畫面
     return shell.replace("__JS__", JS_CORE).replace("__DATA__", json.dumps(data))
