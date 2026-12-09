@@ -20,7 +20,7 @@ import protect
 # (API 時間範圍, 按鈕名稱)。API 只支援 12h, 24h, 3d, 7d, 30d, 90d, 180d, 1y，沒有 4h
 RANGES = [("12h", "12H"), ("24h", "24H"), ("3d", "3D"), ("7d", "7D"), ("30d", "30D"), ("90d", "90D")]
 DEFAULT_TAB = "24h"          # 打開網站時預設顯示哪一個分頁
-REFRESH_SECONDS = 300        # 網頁開著時，每幾秒自動抓一次最新資料 (資料本身多久更新，看 update.yml 的排程)
+REFRESH_SECONDS = 60        # 網頁開著時，每幾秒自動抓一次最新資料 (資料本身多久更新，看 update.yml 的排程)
 UPDATE_NOTE = "資料約每 5 分鐘更新一次"   # 頁尾說明，要和排程頻率一致
 PROTECT = True               # True = 需要帳號密碼才能看；False = 公開 (不加密)
 LOGIN_BG = "login-bg.webp"   # 登入畫面的背景圖 (放在和程式同一層)；找不到就改用簡易登入畫面
