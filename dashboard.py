@@ -240,8 +240,8 @@ body{background:
   .bias-big .a{font-size:28px}
   .tg .p{font-size:24px}
   .tg{padding:11px 12px}
-  .stat3{font-size:12px}
-  .stat3 b{font-size:16.5px}
+  .stat3{font-size:11.5px;gap:10px}
+  .stat3 b{font-size:14.5px;white-space:nowrap}
   .px .v{font-size:26px}
   .btn{padding:6px 11px;font-size:12px}
   .hide-m{display:none}
@@ -544,7 +544,8 @@ JS = """
     if (t === lastS) { return; }                       // 資料完全沒變，就什麼都不做
     lastS = t; DATA = nd;
     $("upd").textContent = DATA.updated;
-    view(true);                                        // 只更新有變的數字，不重畫整個畫面
+    try { view(true); }                                // 只更新有變的數字，不重畫整個畫面
+    catch (e) { console.warn("增量更新失敗，改用整頁重畫", e); view(false); }
   };
   view();
 })();
@@ -730,7 +731,7 @@ GATE = ('<svg class="gate" width="15" height="15" viewBox="0 0 14 14" aria-hidde
 # 自動更新 (無感)：定時抓最新網頁，有新資料就只重畫畫面，不重新載入頁面
 REFRESH_JS = """
 (function () {
-  var EVERY = __REFRESH__ * 1000, loadedAt = Date.now(), lastC = null, busy = false;
+  var EVERY = __REFRESH__ * 1000, loadedAt = Date.now(), lastC = null, busy = false, fails = 0;
   function b64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
   function hex(buf) { return Array.from(new Uint8Array(buf)).map(function (x) { return x.toString(16).padStart(2, "0"); }).join(""); }
   async function decryptPage(D, user, pass) {
@@ -765,7 +766,11 @@ REFRESH_JS = """
   function refresh() {
     if (busy) { return; }
     busy = true; loadedAt = Date.now();
-    softRefresh().catch(function () {})    // 失敗就等下一輪再試，不整頁重新載入 (避免閃一下)
+    softRefresh().then(function () { fails = 0; })
+      .catch(function (e) {
+        fails++; console.warn("自動更新失敗 (" + fails + ")", e);
+        if (fails >= 3) { location.reload(); }          // 連續失敗 3 次，才整頁重新載入一次，避免畫面卡在舊資料
+      })
       .then(function () { busy = false; });
   }
   setInterval(function () { if (!document.hidden && Date.now() - loadedAt >= EVERY) { refresh(); } }, 15000);

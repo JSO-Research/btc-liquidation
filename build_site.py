@@ -67,6 +67,9 @@ def main():
 
     with open(f"{OUT_DIR}/index.html", "w", encoding="utf-8") as f:
         f.write(html)
+    # 診斷用：記錄這一版建置的時間 (網址 /version.txt 可直接打開看，不含任何資料內容)
+    with open(f"{OUT_DIR}/version.txt", "w", encoding="utf-8") as f:
+        f.write("build " + payload.get("updated", "") + "\n")
     print(f"\n已輸出 {OUT_DIR}/index.html")
 
 
