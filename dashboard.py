@@ -773,6 +773,7 @@ REFRESH_JS = """
       })
       .then(function () { busy = false; });
   }
+  setTimeout(refresh, 3000);                                    // 剛打開 3 秒後先檢查一次，立刻換成最新版
   setInterval(function () { if (!document.hidden && Date.now() - loadedAt >= EVERY) { refresh(); } }, 15000);
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden && Date.now() - loadedAt >= EVERY) { refresh(); }
