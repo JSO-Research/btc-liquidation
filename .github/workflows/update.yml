@@ -1,10 +1,10 @@
 name: Update liquidation site
 
 on:
-  workflow_dispatch:          # 目前只能在 Actions 頁面手動執行
+  workflow_dispatch:          # 由 cron-job.org 每 5 分鐘觸發；也可在 Actions 頁面按按鈕手動執行
 
 permissions:
-  contents: read
+  contents: write             # 需要寫入權限，才能在最後留下一筆「心跳」小提交
   pages: write
   id-token: write
 
@@ -31,6 +31,17 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
+      # 心跳提交：每次都換一個新的提交編號，避免 GitHub Pages 卡在舊版本不更新。
+      # 失敗也不影響網站更新 (所以後面都加 || true)
+      - name: Heartbeat commit
+        run: |
+          date -u +%FT%TZ > .heartbeat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .heartbeat
+          git commit -m "heartbeat" || exit 0
+          git pull --rebase origin main || true
+          git push || true
 
   deploy:
     needs: build
